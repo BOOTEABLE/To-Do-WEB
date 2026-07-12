@@ -4,9 +4,9 @@ import tempfile
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'backend'))
 
-from app import app, init_db, get_all_tasks, get_pending_tasks, get_task_by_id
+from app import app, init_db, get_all_tasks, get_pending_tasks, get_task_by_id, get_db
 
 @pytest.fixture
 def client():

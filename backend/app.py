@@ -3,11 +3,16 @@ import sqlite3
 from datetime import datetime
 from flask import Flask, render_template, request, redirect, url_for, flash, jsonify
 
-app = Flask(__name__)
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+FRONTEND_DIR = os.path.join(BASE_DIR, '..', 'frontend')
+
+app = Flask(__name__, 
+            template_folder=os.path.join(FRONTEND_DIR, 'templates'),
+            static_folder=os.path.join(FRONTEND_DIR, 'static'))
 app.secret_key = os.environ.get('SECRET_KEY', 'dev-secret-key-change-in-production')
 
 def get_db():
-    db_path = app.config.get('DATABASE', 'tasks.db')
+    db_path = app.config.get('DATABASE', os.path.join(BASE_DIR, 'tasks.db'))
     conn = sqlite3.connect(db_path)
     conn.row_factory = sqlite3.Row
     return conn

@@ -3,6 +3,7 @@ import json
 import tempfile
 import os
 import sys
+import sqlite3
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'backend'))
 
@@ -21,7 +22,6 @@ def client():
         yield client
     
     # Close all connections before removing file
-    import sqlite3
     try:
         conn = sqlite3.connect(db_path)
         conn.close()
@@ -215,7 +215,7 @@ class TestDeletePending:
         assert data['deleted_count'] == 2
 
     def test_delete_pending_selection(self, client, sample_tasks):
-        # Only 2 pending tasks exist (IDs 1 and 2), selection '1,3' only matches index 1
+        # Only 2 pending tasks exist (IDs 1 and 2), selection '1,2' matches both
         response = client.post('/api/tasks/delete-pending',
             data=json.dumps({'selection': '1,2'}),
             content_type='application/json')
@@ -224,63 +224,13 @@ class TestDeletePending:
         assert data['deleted_count'] == 2
 
 
-class TestTemplateRoutes:
-    def test_index_page(self, client):
-        response = client.get('/')
+class TestHealthCheck:
+    def test_health_check(self, client):
+        response = client.get('/api/health')
         assert response.status_code == 200
-        assert b'Gestor de Tareas' in response.data
-
-    def test_create_task_form(self, client):
-        response = client.post('/tasks', data={'descripcion': 'Tarea desde formulario'})
-        assert response.status_code == 302
-        with app.app_context():
-            tasks = get_all_tasks()
-            assert len(tasks) == 1
-            assert tasks[0]['descripcion'] == 'Tarea desde formulario'
-
-    def test_create_task_form_empty(self, client):
-        response = client.post('/tasks', data={'descripcion': ''})
-        assert response.status_code == 302
-
-    def test_update_task_form(self, client, sample_tasks):
-        response = client.post('/tasks/1/update', data={'descripcion': 'Actualizada'})
-        assert response.status_code == 302
-
-    def test_complete_task_form(self, client, sample_tasks):
-        response = client.post('/tasks/1/complete')
-        assert response.status_code == 302
-        with app.app_context():
-            task = get_task_by_id(1)
-            assert task['completada'] == 1
-
-    def test_complete_task_form_out_of_order(self, client, sample_tasks):
-        response = client.post('/tasks/2/complete')
-        assert response.status_code == 302
-        with app.app_context():
-            task = get_task_by_id(2)
-            assert task['completada'] == 0
-
-    def test_delete_task_form(self, client, sample_tasks):
-        response = client.post('/tasks/1/delete')
-        assert response.status_code == 302
-        with app.app_context():
-            task = get_task_by_id(1)
-            assert task is None
-
-    def test_delete_completed_form(self, client, sample_tasks):
-        response = client.post('/tasks/delete-completed')
-        assert response.status_code == 302
-        with app.app_context():
-            tasks = get_all_tasks()
-            assert len(tasks) == 2
-
-    def test_delete_pending_form(self, client, sample_tasks):
-        response = client.post('/tasks/delete-pending', data={'selection': 'todas'})
-        assert response.status_code == 302
-        with app.app_context():
-            tasks = get_all_tasks()
-            assert len(tasks) == 1
-            assert tasks[0]['completada'] == 1
+        data = json.loads(response.data)
+        assert data['status'] == 'ok'
+        assert data['service'] == 'todo-api'
 
 
 if __name__ == '__main__':

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Gestor de Tareas - To-Do Web</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="stylesheet" href="static/style.css">
 </head>
 <body>
     <div class="container">
@@ -13,19 +13,9 @@
             <p class="subtitle">Versión Web - Persistencia en SQLite</p>
         </header>
 
-        {% with messages = get_flashed_messages(with_categories=true) %}
-            {% if messages %}
-                <div class="flash-messages">
-                    {% for category, message in messages %}
-                        <div class="flash flash-{{ category }}">{{ message }}</div>
-                    {% endfor %}
-                </div>
-            {% endif %}
-        {% endwith %}
-
         <section class="card">
             <h2>➕ Crear nueva tarea</h2>
-            <form id="create-form" action="{{ url_for('create_task') }}" method="POST">
+            <form id="create-form">
                 <div class="form-group">
                     <label for="descripcion">Descripción</label>
                     <input type="text" id="descripcion" name="descripcion" placeholder="¿Qué necesitas hacer?" required maxlength="500">
@@ -45,45 +35,15 @@
             </div>
 
             <div id="tasks-container">
-                {% if tasks %}
-                    <ul class="task-list" id="task-list">
-                        {% for task in tasks %}
-                            <li class="task-item {% if task.completada %}completed{% endif %}" data-id="{{ task.id }}">
-                                <div class="task-main">
-                                    <span class="task-index">#{{ loop.index }}</span>
-                                    <span class="task-date">{{ task.fecha_creacion }}</span>
-                                </div>
-                                <div class="task-content">
-                                    <span class="task-desc">{{ task.descripcion }}</span>
-                                    {% if not task.completada %}
-                                        <button type="button" class="btn btn-small btn-complete" onclick="completeTask({{ task.id }})">
-                                            ✔️ Completar
-                                        </button>
-                                    {% else %}
-                                        <span class="badge completed">✅ Completada</span>
-                                    {% endif %}
-                                </div>
-                                <div class="task-actions">
-                                    <button type="button" class="btn btn-small btn-edit" onclick="openEditModal({{ task.id }}, '{{ task.descripcion|escape }}')">
-                                        ✏️ Editar
-                                    </button>
-                                    <button type="button" class="btn btn-small btn-delete" onclick="deleteTask({{ task.id }})">
-                                        🗑️ Eliminar
-                                    </button>
-                                </div>
-                            </li>
-                        {% endfor %}
-                    </ul>
-                {% else %}
-                    <p class="empty-state">No hay tareas registradas. ¡Crea tu primera tarea arriba! 🎉</p>
-                {% endif %}
+                <p class="empty-state" id="empty-state">No hay tareas registradas. ¡Crea tu primera tarea arriba! 🎉</p>
+                <ul class="task-list" id="task-list" style="display: none;"></ul>
             </div>
         </section>
 
         <section class="card">
             <h2>🧹 Acciones masivas</h2>
             <div class="bulk-actions">
-                <form id="delete-completed-form" action="{{ url_for('delete_completed') }}" method="POST" style="display: inline;">
+                <form id="delete-completed-form" style="display: inline;">
                     <button type="submit" class="btn btn-danger" onclick="return confirm('¿Eliminar TODAS las tareas completadas?')">
                         🗑️ Borrar tareas completadas
                     </button>
@@ -119,6 +79,6 @@
         </div>
     </div>
 
-    <script src="{{ url_for('static', filename='script.js') }}"></script>
+    <script src="static/script.js"></script>
 </body>
 </html>

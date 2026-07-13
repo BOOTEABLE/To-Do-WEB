@@ -34,10 +34,9 @@ function createFlashContainer() {
     return container;
 }
 
-function updateStats() {
-    const tasks = document.querySelectorAll('.task-item');
+function updateStats(tasks) {
     const total = tasks.length;
-    const completed = document.querySelectorAll('.task-item.completed').length;
+    const completed = tasks.filter(t => t.completada).length;
     const pending = total - completed;
 
     document.getElementById('stat-total').textContent = total;
@@ -49,7 +48,71 @@ function updateTaskIndexes() {
     document.querySelectorAll('.task-item').forEach((item, index) => {
         item.querySelector('.task-index').textContent = `#${index + 1}`;
     });
-    updateStats();
+}
+
+function renderTasks(tasks) {
+    const container = document.getElementById('tasks-container');
+    const taskList = document.getElementById('task-list');
+    const emptyState = document.getElementById('empty-state');
+
+    if (!tasks || tasks.length === 0) {
+        taskList.style.display = 'none';
+        emptyState.style.display = 'block';
+        updateStats([]);
+        return;
+    }
+
+    emptyState.style.display = 'none';
+    taskList.style.display = 'block';
+    taskList.innerHTML = tasks.map((task, index) => `
+        <li class="task-item ${task.completada ? 'completed' : ''}" data-id="${task.id}">
+            <div class="task-main">
+                <span class="task-index">#${index + 1}</span>
+                <span class="task-date">${task.fecha_creacion}</span>
+            </div>
+            <div class="task-content">
+                <span class="task-desc">${escapeHtml(task.descripcion)}</span>
+                ${!task.completada 
+                    ? `<button type="button" class="btn btn-small btn-complete" onclick="completeTask(${task.id})">✔️ Completar</button>`
+                    : `<span class="badge completed">✅ Completada</span>`
+                }
+            </div>
+            <div class="task-actions">
+                <button type="button" class="btn btn-small btn-edit" onclick="openEditModal(${task.id}, '${escapeHtml(task.descripcion)}')">
+                    ✏️ Editar
+                </button>
+                <button type="button" class="btn btn-small btn-delete" onclick="deleteTask(${task.id})">
+                    🗑️ Eliminar
+                </button>
+            </div>
+        </li>
+    `).join('');
+
+    updateStats(tasks);
+}
+
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
+async function loadTasks() {
+    try {
+        const tasks = await apiRequest(`${API_BASE}/tasks`);
+        renderTasks(tasks);
+    } catch (error) {
+        showFlash(error.message, 'error');
+        renderTasks([]);
+    }
+}
+
+async function createTask(descripcion) {
+    const data = await apiRequest(`${API_BASE}/tasks`, {
+        method: 'POST',
+        body: JSON.stringify({ descripcion })
+    });
+    return data;
 }
 
 async function completeTask(taskId) {
@@ -58,15 +121,7 @@ async function completeTask(taskId) {
             method: 'POST'
         });
         showFlash('Tarea completada ✅', 'success');
-        const taskItem = document.querySelector(`.task-item[data-id="${taskId}"]`);
-        if (taskItem) {
-            taskItem.classList.add('completed');
-            taskItem.querySelector('.task-content').innerHTML = `
-                <span class="task-desc">${taskItem.querySelector('.task-desc').textContent}</span>
-                <span class="badge completed">✅ Completada</span>
-            `;
-            updateTaskIndexes();
-        }
+        renderTasks(await apiRequest(`${API_BASE}/tasks`));
     } catch (error) {
         showFlash(error.message, 'error');
     }
@@ -95,16 +150,13 @@ async function handleEditSubmit(event) {
     }
 
     try {
-        await apiRequest(`${API_BASE}/tasks/${taskId}/update`, {
-            method: 'POST',
+        await apiRequest(`${API_BASE}/tasks/${taskId}`, {
+            method: 'PATCH',
             body: JSON.stringify({ descripcion })
         });
         showFlash('Tarea actualizada ✏️', 'success');
-        const taskItem = document.querySelector(`.task-item[data-id="${taskId}"]`);
-        if (taskItem) {
-            taskItem.querySelector('.task-desc').textContent = descripcion;
-        }
         closeEditModal();
+        renderTasks(await apiRequest(`${API_BASE}/tasks`));
     } catch (error) {
         showFlash(error.message, 'error');
     }
@@ -114,16 +166,25 @@ async function deleteTask(taskId) {
     if (!confirm('¿Eliminar esta tarea?')) return;
 
     try {
-        await apiRequest(`${API_BASE}/tasks/${taskId}/delete`, {
-            method: 'POST'
+        await apiRequest(`${API_BASE}/tasks/${taskId}`, {
+            method: 'DELETE'
         });
         showFlash('Tarea eliminada 🗑️', 'success');
-        const taskItem = document.querySelector(`.task-item[data-id="${taskId}"]`);
-        if (taskItem) {
-            taskItem.remove();
-            updateTaskIndexes();
-        }
-        checkEmptyState();
+        renderTasks(await apiRequest(`${API_BASE}/tasks`));
+    } catch (error) {
+        showFlash(error.message, 'error');
+    }
+}
+
+async function deleteCompletedTasks() {
+    if (!confirm('¿Eliminar TODAS las tareas completadas?')) return;
+
+    try {
+        const data = await apiRequest(`${API_BASE}/tasks/delete-completed`, {
+            method: 'POST'
+        });
+        showFlash(`${data.deleted_count} tareas completadas eliminadas 🧹`, 'success');
+        renderTasks(await apiRequest(`${API_BASE}/tasks`));
     } catch (error) {
         showFlash(error.message, 'error');
     }
@@ -139,28 +200,20 @@ async function deletePendingTasks() {
     if (!confirm(`¿Eliminar pendientes: ${selection}?`)) return;
 
     try {
-        await apiRequest(`${API_BASE}/tasks/delete-pending`, {
+        const data = await apiRequest(`${API_BASE}/tasks/delete-pending`, {
             method: 'POST',
             body: JSON.stringify({ selection })
         });
-        showFlash('Tareas pendientes eliminadas 🧹', 'success');
+        showFlash(`${data.deleted_count} tareas pendientes eliminadas 🧹`, 'success');
         document.getElementById('pending-selection').value = '';
-        location.reload();
+        renderTasks(await apiRequest(`${API_BASE}/tasks`));
     } catch (error) {
         showFlash(error.message, 'error');
     }
 }
 
-function checkEmptyState() {
-    const container = document.getElementById('tasks-container');
-    const tasks = container.querySelectorAll('.task-item');
-    if (tasks.length === 0) {
-        container.innerHTML = '<p class="empty-state">No hay tareas registradas. ¡Crea tu primera tarea arriba! 🎉</p>';
-    }
-}
-
-document.addEventListener('DOMContentLoaded', () => {
-    updateStats();
+document.addEventListener('DOMContentLoaded', async () => {
+    loadTasks();
 
     document.getElementById('edit-form').addEventListener('submit', handleEditSubmit);
     document.getElementById('edit-modal').addEventListener('click', (e) => {
@@ -176,15 +229,17 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!descripcion) return;
 
         try {
-            const data = await apiRequest(`${API_BASE}/tasks`, {
-                method: 'POST',
-                body: JSON.stringify({ descripcion })
-            });
+            await createTask(descripcion);
             showFlash('Tarea creada ✅', 'success');
             document.getElementById('descripcion').value = '';
-            location.reload();
+            renderTasks(await apiRequest(`${API_BASE}/tasks`));
         } catch (error) {
             showFlash(error.message, 'error');
         }
+    });
+
+    document.getElementById('delete-completed-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        deleteCompletedTasks();
     });
 });
